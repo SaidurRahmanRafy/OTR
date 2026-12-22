@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OTR – Overthinking Release</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Tiro+Bangla&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9f0f2;--paper:#fbfdfd;--ink:#17323f;--soft:#56707c;--line:#c5d5da;--accent:#2b6f7d;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f2029;--paper:#172e39;--ink:#e4eef0;--soft:#9db5bd;--line:#2f4b57;--accent:#85c5c4;--on:#0f2029}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 'Hind Siliguri',sans-serif}
+main{max-width:640px;margin:auto;padding:24px 16px 60px}
+h1{font:400 2.4rem/1.2 'Tiro Bangla',serif;margin:0}
+p{margin:4px 0}.soft{color:var(--soft);font-size:.9rem}
+nav{display:flex;gap:4px;margin:18px 0;border-bottom:1px solid var(--line)}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:8px 12px}
+button{cursor:pointer}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 2px}
+nav button.on{border-color:var(--accent);font-weight:600}
+.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+textarea{width:100%;min-height:220px;font:1.15rem/1.8 'Tiro Bangla',serif;padding:16px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.moods button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.go{animation:go .9s ease-in}
+@keyframes go{to{opacity:0;transform:translateY(-60px);filter:blur(8px)}}
+@media(prefers-reduced-motion:reduce){.go{animation:none}}
+article{background:var(--paper);border-left:4px solid var(--accent);border-radius:8px;padding:12px 14px;margin:10px 0}
+article div.t{white-space:pre-wrap;overflow-wrap:anywhere;font-family:'Tiro Bangla',serif}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal button{padding:8px 0}
+.cal .has{background:var(--accent);color:var(--on)}
+.cal .sel{outline:3px solid var(--ink)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>OTR</h1>
+<p class="soft">Overthinking Release: মাথায় যা ঘুরছে, এখানে নামিয়ে রাখুন।</p>
+<nav>
+<button data-v="write">লিখুন</button><button data-v="history">ইতিহাস</button><button data-v="calendar">ক্যালেন্ডার</button><button data-v="backup">ব্যাকআপ</button>
+</nav>
+<p id="msg" role="status"></p>
+
+<section id="write">
+<textarea id="text" placeholder="এই মুহূর্তে কী ভাবছেন? গুছিয়ে লিখতে হবে না…" aria-label="আপনার ভাবনা"></textarea>
+<div class="row moods" id="moods" aria-label="মনের অবস্থা"></div>
+<div class="row"><label for="at">তারিখ ও সময়</label><input type="datetime-local" id="at"></div>
+<div class="row"><button class="primary" id="save">লিখে ছেড়ে দিন</button><button id="cancel" hidden>বাতিল</button></div>
+</section>
+
+<section id="history" hidden>
+<div class="row"><input type="search" id="q" placeholder="পুরোনো ভাবনা খুঁজুন" aria-label="খুঁজুন" style="flex:1"></div>
+<p class="soft">গত এক বছরের লেখা দেখাচ্ছে। খুঁজলে সব সময়ের লেখা থেকে খোঁজা হবে।</p>
+<div id="list"></div>
+</section>
+
+<section id="calendar" hidden>
+<div class="row" style="justify-content:space-between"><button id="prev" aria-label="আগের মাস">‹</button><strong id="month"></strong><button id="next" aria-label="পরের মাস">›</button></div>
+<div class="cal" id="cal"></div>
+<div id="dayList"></div>
+</section>
+
+<section id="backup" hidden>
+<p>আপনার লেখা শুধু এই ডিভাইসের এই ব্রাউজারে থাকে। ব্রাউজারের ডেটা মুছলে লেখাও মুছে যাবে, তাই মাঝে মাঝে ব্যাকআপ রাখুন।</p>
+<div class="row"><button class="primary" id="exJson">ব্যাকআপ নামান (JSON)</button><button id="exTxt">পড়ার জন্য নামান (TXT)</button></div>
+<p><label for="im">ব্যাকআপ ফাইল থেকে ফিরিয়ে আনুন</label></p>
+<input type="file" id="im" accept=".json">
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='otr-entries';
+const MOODS={calm:'😌 শান্ত',happy:'🙂 ভালো',worried:'😟 চিন্তিত',sad:'😢 মন খারাপ',angry:'😠 রাগ',tired:'😩 ক্লান্ত'};
+let items=[],ok=true,mood='',editing=null,shown=new Date(),day='';
+try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){ok=false;say('সংরক্ষিত লেখা পড়া যাচ্ছে না। এই ব্রাউজারে এখন সেভ করা যাবে না।')}
+
+function say(t){$('msg').textContent=t}
+function store(next){
+  if(!ok)return false;
+  try{localStorage.setItem(KEY,JSON.stringify(next));items=next;return true}
+  catch(e){say('সেভ হয়নি। লেখাটি কপি করে অন্য কোথাও রাখুন।');return false}
+}
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const local=d=>`${dkey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const nice=s=>new Date(s).toLocaleString('bn-BD',{dateStyle:'medium',timeStyle:'short'});
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+
+for(const [k,v] of Object.entries(MOODS)){
+  const b=el('button',v);b.dataset.m=k;
+  b.onclick=()=>setMood(mood===k?'':k);$('moods').append(b);
+}
+function setMood(m){mood=m;for(const b of $('moods').children){b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-pressed',b.dataset.m===m)}}
+function reset(){editing=null;$('text').value='';$('at').value='';setMood('');$('cancel').hidden=true;$('save').textContent='লিখে ছেড়ে দিন'}
+
+$('save').onclick=()=>{
+  const text=$('text').value.trim();
+  if(!text)return say('আগে কিছু লিখুন।');
+  const entry={id:editing||Date.now()+'-'+Math.random().toString(36).slice(2),text,mood,at:$('at').value||local(new Date())};
+  const was=editing;
+  if(!store([...items.filter(i=>i.id!==entry.id),entry]))return;
+  say(was?'পরিবর্তন সেভ হয়েছে।':'লেখা সেভ হয়েছে। এবার এটা একটু ছেড়ে দিন। ❤️');
+  $('text').classList.add('go');
+  setTimeout(()=>{$('text').classList.remove('go');reset()},900);
+};
+$('cancel').onclick=()=>{reset();say('')};
+
+function draw(box,arr,empty){
+  box.replaceChildren();
+  if(!arr.length)return box.append(el('p',empty,'soft'));
+  for(const i of [...arr].sort((a,b)=>b.at.localeCompare(a.at))){
+    const a=el('article'),r=el('div',null,'row');
+    const e=el('button','এডিট'),d=el('button','ডিলিট');
+    e.onclick=()=>{show('write');editing=i.id;$('text').value=i.text;$('at').value=i.at;setMood(i.mood);$('cancel').hidden=false;$('save').textContent='পরিবর্তন সেভ করুন'};
+    d.onclick=()=>{if(confirm('এই লেখাটি মুছে ফেলবেন?')&&store(items.filter(x=>x.id!==i.id))){if(editing===i.id)reset();render()}};
+    r.append(e,d);
+    a.append(el('p',nice(i.at)+'  '+(MOODS[i.mood]||''),'soft'),el('div',i.text,'t'),r);
+    box.append(a);
+  }
+}
+function render(){
+  const q=$('q').value.trim().toLowerCase().normalize();
+  const year=new Date();year.setFullYear(year.getFullYear()-1);
+  draw($('list'),items.filter(i=>q?i.text.normalize().toLowerCase().includes(q):i.at>=local(year)),q?'কিছু পাওয়া যায়নি।':'এখনো কিছু লেখা নেই। “লিখুন” থেকে শুরু করুন।');
+  const y=shown.getFullYear(),m=shown.getMonth();
+  $('month').textContent=shown.toLocaleDateString('bn-BD',{month:'long',year:'numeric'});
+  $('cal').replaceChildren(...['রবি','সোম','মঙ্গল','বুধ','বৃহ','শুক্র','শনি'].map(n=>el('span',n,'soft')));
+  for(let i=0;i<new Date(y,m,1).getDay();i++)$('cal').append(el('span'));
+  for(let n=1;n<=new Date(y,m+1,0).getDate();n++){
+    const k=dkey(new Date(y,m,n)),b=el('button',n.toLocaleString('bn-BD'));
+    if(items.some(i=>i.at.startsWith(k)))b.classList.add('has');
+    if(k===day)b.classList.add('sel');
+    b.onclick=()=>{day=k;render()};$('cal').append(b);
+  }
+  draw($('dayList'),items.filter(i=>day&&i.at.startsWith(day)),day?'এই দিনে কোনো লেখা নেই।':'কোনো তারিখে চাপ দিন।');
+}
+function show(v){
+  for(const s of document.querySelectorAll('section'))s.hidden=s.id!==v;
+  for(const b of document.querySelectorAll('nav button'))b.classList.toggle('on',b.dataset.v===v);
+  say('');render();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('q').oninput=render;
+$('prev').onclick=()=>{shown=new Date(shown.getFullYear(),shown.getMonth()-1,1);day='';render()};
+$('next').onclick=()=>{shown=new Date(shown.getFullYear(),shown.getMonth()+1,1);day='';render()};
+
+function download(name,text){
+  const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('exJson').onclick=()=>download(`otr-backup-${dkey(new Date())}.json`,JSON.stringify(items,null,1));
+$('exTxt').onclick=()=>download(`otr-${dkey(new Date())}.txt`,items.map(i=>`${nice(i.at)} ${MOODS[i.mood]||''}\n${i.text}\n`).join('\n'));
+$('im').onchange=async e=>{
+  try{
+    const data=JSON.parse(await e.target.files[0].text());
+    if(!data.every(i=>typeof i.id==='string'&&typeof i.text==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(i.at)))throw 0;
+    const all=new Map(items.map(i=>[i.id,i]));
+    for(const i of data)if(!all.has(i.id))all.set(i.id,i);
+    const added=all.size-items.length;
+    if(store([...all.values()])){say(`${added.toLocaleString('bn-BD')}টি লেখা যোগ হয়েছে।`);render()}
+  }catch(x){say('এটি সঠিক OTR ব্যাকআপ ফাইল নয়।')}
+  e.target.value='';
+};
+show('write');
+</script>
+</body>
+</html>
