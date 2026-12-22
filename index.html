@@ -3,11 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2b6f7d">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>OTR – Overthinking Release</title>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Tiro+Bangla&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#e9f0f2;--paper:#fbfdfd;--ink:#17323f;--soft:#56707c;--line:#c5d5da;--accent:#2b6f7d;--on:#fff}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f2029;--paper:#172e39;--ink:#e4eef0;--soft:#9db5bd;--line:#2f4b57;--accent:#85c5c4;--on:#0f2029}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f2029;--paper:#172e39;--ink:#e4eef0;--soft:#9db5bd;--line:#2f4b57;--accent:#85c5c4;--on:#0f2029}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f2029;--paper:#172e39;--ink:#e4eef0;--soft:#9db5bd;--line:#2f4b57;--accent:#85c5c4;--on:#0f2029}
+:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 'Hind Siliguri',sans-serif}
 main{max-width:640px;margin:auto;padding:24px 16px 60px}
@@ -33,22 +38,31 @@ article div.t{white-space:pre-wrap;overflow-wrap:anywhere;font-family:'Tiro Bang
 .cal .has{background:var(--accent);color:var(--on)}
 .cal .sel{outline:3px solid var(--ink)}
 [hidden]{display:none!important}
+#breath{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px}
+#dot{width:140px;height:140px;border-radius:50%;background:var(--accent);transform:scale(.6)}
+.bar{height:10px;background:var(--accent);border-radius:5px}
 </style>
 </head>
 <body>
+<div id="lock" style="max-width:320px;margin:20vh auto;padding:16px;text-align:center" hidden>
+<h1>OTR</h1><p>PIN বা পাসওয়ার্ড দিন</p>
+<div class="row"><input id="pin" type="password" autocomplete="off" aria-label="PIN" style="flex:1;min-width:0"><button class="primary" id="unlock">খুলুন</button></div>
+<p id="lockMsg" role="alert"></p><button id="forgot">PIN ভুলে গেছি</button>
+</div>
 <main>
-<h1>OTR</h1>
+<div class="row" style="justify-content:space-between"><h1>OTR</h1><button id="theme">🌓 থিম</button></div>
 <p class="soft">Overthinking Release: মাথায় যা ঘুরছে, এখানে নামিয়ে রাখুন।</p>
 <nav>
-<button data-v="write">লিখুন</button><button data-v="history">ইতিহাস</button><button data-v="calendar">ক্যালেন্ডার</button><button data-v="backup">ব্যাকআপ</button>
+<button data-v="write">লিখুন</button><button data-v="history">ইতিহাস</button><button data-v="calendar">ক্যালেন্ডার</button><button data-v="backup">ব্যাকআপ ও PIN</button>
 </nav>
 <p id="msg" role="status"></p>
 
 <section id="write">
 <textarea id="text" placeholder="এই মুহূর্তে কী ভাবছেন? গুছিয়ে লিখতে হবে না…" aria-label="আপনার ভাবনা"></textarea>
 <div class="row moods" id="moods" aria-label="মনের অবস্থা"></div>
+<input id="step" style="width:100%" placeholder="আমার হাতে কিছু আছে? পরের ছোট পদক্ষেপ (ঐচ্ছিক)" aria-label="পরের ছোট পদক্ষেপ">
 <div class="row"><label for="at">তারিখ ও সময়</label><input type="datetime-local" id="at"></div>
-<div class="row"><button class="primary" id="save">লিখে ছেড়ে দিন</button><button id="cancel" hidden>বাতিল</button></div>
+<div class="row"><button class="primary" id="save">লিখে ছেড়ে দিন</button><button id="burn">🔥 সেভ না করে পুড়িয়ে দিন</button><button id="cancel" hidden>বাতিল</button><button id="breathe">শ্বাসের ব্যায়াম</button></div>
 </section>
 
 <section id="history" hidden>
@@ -61,6 +75,7 @@ article div.t{white-space:pre-wrap;overflow-wrap:anywhere;font-family:'Tiro Bang
 <div class="row" style="justify-content:space-between"><button id="prev" aria-label="আগের মাস">‹</button><strong id="month"></strong><button id="next" aria-label="পরের মাস">›</button></div>
 <div class="cal" id="cal"></div>
 <div id="dayList"></div>
+<h3>মুড রিপোর্ট</h3><select id="range" aria-label="সময়"><option value="7">গত ৭ দিন</option><option value="30">গত ৩০ দিন</option></select><div id="report"></div>
 </section>
 
 <section id="backup" hidden>
@@ -68,19 +83,31 @@ article div.t{white-space:pre-wrap;overflow-wrap:anywhere;font-family:'Tiro Bang
 <div class="row"><button class="primary" id="exJson">ব্যাকআপ নামান (JSON)</button><button id="exTxt">পড়ার জন্য নামান (TXT)</button></div>
 <p><label for="im">ব্যাকআপ ফাইল থেকে ফিরিয়ে আনুন</label></p>
 <input type="file" id="im" accept=".json">
+<hr>
+<p>PIN বা পাসওয়ার্ড (অন্তত ৪ অক্ষর, লম্বা হলে বেশি নিরাপদ)। চালু করলে লেখা এনক্রিপ্ট হয়ে থাকবে।</p>
+<div class="row"><input id="old" type="password" placeholder="বর্তমান PIN" aria-label="বর্তমান PIN" hidden><input id="new" type="password" placeholder="নতুন PIN" aria-label="নতুন PIN"><input id="new2" type="password" placeholder="আবার লিখুন" aria-label="নতুন PIN আবার"></div>
+<div class="row"><button class="primary" id="setPin">PIN সেভ করুন</button><button id="offPin" hidden>PIN বন্ধ করুন</button><button id="lockNow" hidden>এখনই লক করুন</button></div>
 </section>
 </main>
+<div id="breath" hidden><div id="dot"></div><p id="phase" role="status"></p><button id="stop">বন্ধ করুন</button></div>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='otr-entries';
 const MOODS={calm:'😌 শান্ত',happy:'🙂 ভালো',worried:'😟 চিন্তিত',sad:'😢 মন খারাপ',angry:'😠 রাগ',tired:'😩 ক্লান্ত'};
 let items=[],ok=true,mood='',editing=null,shown=new Date(),day='';
-try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){ok=false;say('সংরক্ষিত লেখা পড়া যাচ্ছে না। এই ব্রাউজারে এখন সেভ করা যাবে না।')}
-
+const PK='otr-pin',DK='otr-draft';
+let key=null,salt='',raw=null;
+try{raw=localStorage.getItem(KEY);const v=JSON.parse(raw||'[]');if(v.enc)ok=false;else items=v}catch(e){ok=false}
+const b64=b=>{let t='';for(const c of new Uint8Array(b))t+=String.fromCharCode(c);return btoa(t)};
+const un=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const enc=t=>new TextEncoder().encode(t);
+async function derive(p,s){const m=await crypto.subtle.importKey('raw',enc(p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:un(s),iterations:310000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(t){if(!key)return t;const iv=crypto.getRandomValues(new Uint8Array(12));return JSON.stringify({enc:1,salt,iv:b64(iv),data:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc(t)))})}
+async function unseal(o,k){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.iv)},k,un(o.data)))}
 function say(t){$('msg').textContent=t}
-function store(next){
+async function store(next){
   if(!ok)return false;
-  try{localStorage.setItem(KEY,JSON.stringify(next));items=next;return true}
+  try{localStorage.setItem(KEY,await seal(JSON.stringify(next)));items=next;return true}
   catch(e){say('সেভ হয়নি। লেখাটি কপি করে অন্য কোথাও রাখুন।');return false}
 }
 const pad=n=>String(n).padStart(2,'0');
@@ -94,30 +121,40 @@ for(const [k,v] of Object.entries(MOODS)){
   b.onclick=()=>setMood(mood===k?'':k);$('moods').append(b);
 }
 function setMood(m){mood=m;for(const b of $('moods').children){b.classList.toggle('on',b.dataset.m===m);b.setAttribute('aria-pressed',b.dataset.m===m)}}
-function reset(){editing=null;$('text').value='';$('at').value='';setMood('');$('cancel').hidden=true;$('save').textContent='লিখে ছেড়ে দিন'}
+function reset(){editing=null;$('text').value='';$('at').value='';$('step').value='';setMood('');$('cancel').hidden=true;$('save').textContent='লিখে ছেড়ে দিন'}
 
-$('save').onclick=()=>{
+let chain=Promise.resolve();
+function draft(clear){
+  const d={text:$('text').value,step:$('step').value,at:$('at').value,mood,editing};
+  chain=chain.then(async()=>{if(clear||!(d.text||d.step))localStorage.removeItem(DK);else localStorage.setItem(DK,await seal(JSON.stringify(d)))}).catch(()=>{});
+}
+for(const id of ['text','step','at'])$(id).addEventListener('input',()=>draft());
+$('moods').addEventListener('click',()=>draft());
+async function restore(){
+  try{let d=JSON.parse(localStorage.getItem(DK));if(!d)return;if(d.enc)d=JSON.parse(await unseal(d,key));
+  $('text').value=d.text;$('step').value=d.step;$('at').value=d.at;setMood(d.mood);editing=d.editing;
+  if(editing){$('cancel').hidden=false;$('save').textContent='পরিবর্তন সেভ করুন'}}catch(e){}
+}
+function leave(cls,msg){draft(true);say(msg);$('text').classList.add(cls);setTimeout(()=>{$('text').classList.remove(cls);reset()},900)}
+$('save').onclick=async()=>{
   const text=$('text').value.trim();
   if(!text)return say('আগে কিছু লিখুন।');
-  const entry={id:editing||Date.now()+'-'+Math.random().toString(36).slice(2),text,mood,at:$('at').value||local(new Date())};
+  const entry={id:editing||Date.now()+'-'+Math.random().toString(36).slice(2),text,mood,step:$('step').value.trim(),at:$('at').value||local(new Date())};
   const was=editing;
-  if(!store([...items.filter(i=>i.id!==entry.id),entry]))return;
-  say(was?'পরিবর্তন সেভ হয়েছে।':'লেখা সেভ হয়েছে। এবার এটা একটু ছেড়ে দিন। ❤️');
-  $('text').classList.add('go');
-  setTimeout(()=>{$('text').classList.remove('go');reset()},900);
+  if(await store([...items.filter(i=>i.id!==entry.id),entry]))leave('go',was?'পরিবর্তন সেভ হয়েছে।':'লেখা সেভ হয়েছে। এবার এটা একটু ছেড়ে দিন। ❤️');
 };
-$('cancel').onclick=()=>{reset();say('')};
-
+$('burn').onclick=()=>{if($('text').value&&confirm('লেখাটি সেভ না করে মুছে ফেলবেন? আর ফিরে পাবেন না।'))leave('go','পুড়ে গেল। এটা কোথাও রাখা হয়নি।')};
+$('cancel').onclick=()=>{draft(true);reset();say('')};
 function draw(box,arr,empty){
   box.replaceChildren();
   if(!arr.length)return box.append(el('p',empty,'soft'));
   for(const i of [...arr].sort((a,b)=>b.at.localeCompare(a.at))){
     const a=el('article'),r=el('div',null,'row');
     const e=el('button','এডিট'),d=el('button','ডিলিট');
-    e.onclick=()=>{show('write');editing=i.id;$('text').value=i.text;$('at').value=i.at;setMood(i.mood);$('cancel').hidden=false;$('save').textContent='পরিবর্তন সেভ করুন'};
-    d.onclick=()=>{if(confirm('এই লেখাটি মুছে ফেলবেন?')&&store(items.filter(x=>x.id!==i.id))){if(editing===i.id)reset();render()}};
+    e.onclick=()=>{show('write');editing=i.id;$('text').value=i.text;$('at').value=i.at;$('step').value=i.step||'';setMood(i.mood);$('cancel').hidden=false;$('save').textContent='পরিবর্তন সেভ করুন'};
+    d.onclick=async()=>{if(confirm('এই লেখাটি মুছে ফেলবেন?')&&await store(items.filter(x=>x.id!==i.id))){if(editing===i.id)reset();render()}};
     r.append(e,d);
-    a.append(el('p',nice(i.at)+'  '+(MOODS[i.mood]||''),'soft'),el('div',i.text,'t'),r);
+    a.append(el('p',nice(i.at)+'  '+(MOODS[i.mood]||''),'soft'),el('div',i.text,'t'),el('p',i.step?'পরের পদক্ষেপ: '+i.step:'','soft'),r);
     box.append(a);
   }
 }
@@ -137,10 +174,20 @@ function render(){
   }
   draw($('dayList'),items.filter(i=>day&&i.at.startsWith(day)),day?'এই দিনে কোনো লেখা নেই।':'কোনো তারিখে চাপ দিন।');
 }
+function report(){
+  const from=new Date();from.setDate(from.getDate()-$('range').value+1);
+  const list=items.filter(i=>i.mood&&i.at.slice(0,10)>=dkey(from));
+  $('report').replaceChildren();
+  if(!list.length)return $('report').append(el('p','এই সময়ে মুড দেওয়া কোনো লেখা নেই।','soft'));
+  for(const [k,v] of Object.entries(MOODS)){const n=list.filter(i=>i.mood===k).length;if(!n)continue;
+    const bar=el('div',null,'bar');bar.style.width=n/list.length*100+'%';
+    $('report').append(el('p',v+': '+n.toLocaleString('bn-BD')),bar)}
+}
+$('range').onchange=report;
 function show(v){
   for(const s of document.querySelectorAll('section'))s.hidden=s.id!==v;
   for(const b of document.querySelectorAll('nav button'))b.classList.toggle('on',b.dataset.v===v);
-  say('');render();
+  say('');render();report();remind();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('q').oninput=render;
@@ -151,20 +198,75 @@ function download(name,text){
   const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
   a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-$('exJson').onclick=()=>download(`otr-backup-${dkey(new Date())}.json`,JSON.stringify(items,null,1));
-$('exTxt').onclick=()=>download(`otr-${dkey(new Date())}.txt`,items.map(i=>`${nice(i.at)} ${MOODS[i.mood]||''}\n${i.text}\n`).join('\n'));
+const BK='otr-backup-at';
+function remind(){
+  const last=+localStorage.getItem(BK)||Math.min(...items.map(i=>+new Date(i.at)));
+  if(items.length&&Date.now()-last>7*864e5&&!$('write').hidden)say('৭ দিনের বেশি ব্যাকআপ নেওয়া হয়নি। "ব্যাকআপ ও PIN" ট্যাব থেকে নিয়ে রাখুন।');
+}
+$('exJson').onclick=async()=>{download(`otr-backup-${dkey(new Date())}.json`,await seal(JSON.stringify(items)));localStorage.setItem(BK,Date.now())};
+$('exTxt').onclick=()=>{if(key&&!confirm('TXT ফাইল এনক্রিপ্ট করা থাকে না। নামাবেন?'))return;download(`otr-${dkey(new Date())}.txt`,items.map(i=>`${nice(i.at)} ${MOODS[i.mood]||''}\n${i.text}\n${i.step?'পদক্ষেপ: '+i.step+'\n':''}`).join('\n'))};
 $('im').onchange=async e=>{
   try{
-    const data=JSON.parse(await e.target.files[0].text());
+    let data=JSON.parse(await e.target.files[0].text());
+    if(data.enc)data=JSON.parse(await unseal(data,await derive(prompt('এই ব্যাকআপের PIN বা পাসওয়ার্ড দিন')||'',data.salt)));
     if(!data.every(i=>typeof i.id==='string'&&typeof i.text==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(i.at)))throw 0;
     const all=new Map(items.map(i=>[i.id,i]));
     for(const i of data)if(!all.has(i.id))all.set(i.id,i);
     const added=all.size-items.length;
-    if(store([...all.values()])){say(`${added.toLocaleString('bn-BD')}টি লেখা যোগ হয়েছে।`);render()}
-  }catch(x){say('এটি সঠিক OTR ব্যাকআপ ফাইল নয়।')}
+    if(await store([...all.values()])){render();say(`${added.toLocaleString('bn-BD')}টি লেখা যোগ হয়েছে।`)}
+  }catch(x){say('ফাইল বা পাসওয়ার্ড সঠিক নয়।')}
   e.target.value='';
 };
-show('write');
+const getPin=()=>{try{return JSON.parse(localStorage.getItem(PK))}catch(e){return null}};
+const sealed=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));return v&&v.enc?v:null}catch(e){return null}};
+const locked=()=>!!(sealed()||getPin());
+async function check(p){
+  const v=sealed();
+  if(v){try{await unseal(v,await derive(p,v.salt));return true}catch(e){return false}}
+  const o=getPin();if(!o)return false;
+  return o.hash===[...new Uint8Array(await crypto.subtle.digest('SHA-256',enc(o.salt+p)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function enable(p){salt=b64(crypto.getRandomValues(new Uint8Array(16)));key=await derive(p,salt);await store(items);localStorage.removeItem(PK);draft()}
+function pinUI(){for(const id of ['old','offPin','lockNow'])$(id).hidden=!locked()}
+function clearPin(){for(const id of ['old','new','new2'])$(id).value='';pinUI()}
+$('unlock').onclick=async()=>{
+  const p=$('pin').value,v=sealed();
+  if(!await check(p))return $('lockMsg').textContent='মেলেনি। আবার চেষ্টা করুন।';
+  if(v){salt=v.salt;key=await derive(p,salt);items=JSON.parse(await unseal(v,key));ok=true}else await enable(p);
+  $('lock').hidden=true;document.querySelector('main').hidden=false;await restore();show('write');pinUI();
+};
+$('pin').onkeydown=e=>{if(e.key==='Enter')$('unlock').click()};
+$('forgot').onclick=()=>{
+  if(prompt('সাবধান: এই ডিভাইসের সব লেখা মুছে যাবে। রাজি থাকলে DELETE লিখুন।')!=='DELETE')return;
+  for(const k of [KEY,PK,DK])localStorage.removeItem(k);location.reload();
+};
+$('setPin').onclick=async()=>{
+  if(locked()&&!await check($('old').value))return say('বর্তমান PIN মেলেনি।');
+  const p=$('new').value;
+  if(p.length<4||p!==$('new2').value)return say('অন্তত ৪ অক্ষরের একই PIN দুবার লিখুন।');
+  await enable(p);clearPin();say('লক চালু হয়েছে। লেখা এনক্রিপ্ট করা হয়েছে।');
+};
+$('offPin').onclick=async()=>{
+  if(!await check($('old').value))return say('বর্তমান PIN মেলেনি।');
+  key=null;await store(items);localStorage.removeItem(PK);draft();clearPin();say('লক বন্ধ হয়েছে।');
+};
+$('lockNow').onclick=async()=>{await chain;location.reload()};
+let left=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)left=Date.now();else if(left&&locked()&&Date.now()-left>60000)location.reload()});
+const theme=t=>{if(t)document.documentElement.dataset.theme=t};
+theme(localStorage.getItem('otr-theme'));
+$('theme').onclick=()=>{const c=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');const t=c==='dark'?'light':'dark';localStorage.setItem('otr-theme',t);theme(t)};
+let timer;
+function stop(){clearInterval(timer);$('breath').hidden=true}
+$('stop').onclick=stop;
+$('breathe').onclick=()=>{
+  let t=0;$('breath').hidden=false;
+  const step=()=>{const c=t%10;if(t>=60)return stop();
+    if(c===0||c===4){$('phase').textContent=c?'ধীরে শ্বাস ছাড়ুন':'নাক দিয়ে শ্বাস নিন';$('dot').style.transition=`transform ${c?6:4}s`;$('dot').style.transform=`scale(${c?.6:1.3})`}t++};
+  step();timer=setInterval(step,1000);
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if(locked()){document.querySelector('main').hidden=true;$('lock').hidden=false}else{restore();show('write');pinUI()}
 </script>
 </body>
 </html>
